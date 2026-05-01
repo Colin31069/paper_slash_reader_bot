@@ -1,0 +1,25 @@
+app:
+  name: telegram-paper-reader-bot
+  environment: local
+
+storage:
+  database_path: /app/data/db/app.sqlite3
+  inbox_dir: /app/data/inbox
+  papers_dir: /app/data/papers
+  extracted_dir: /app/data/extracted
+  logs_dir: /app/data/logs
+  manifests_dir: /app/data/manifests
+
+reading:
+  default_chunking_mode: target_words
+  default_target_words: 300
+  default_paragraphs_per_chunk: 2
+
+telegram:
+  default_image_delivery: document
+  allow_unlisted_users: false
+
+pdf:
+  render_dpi: 220
+  scanned_pdf_min_chars_per_page: 50
+

@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Environment
+.env
+
+# Runtime data
+data/db/*
+data/logs/*
+data/papers/*
+data/extracted/*
+data/inbox/*
+data/manifests/*
+!data/**/.gitkeep
+!data/README.md
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
