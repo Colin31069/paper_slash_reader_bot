@@ -3,7 +3,9 @@ from __future__ import annotations
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from app.bot.formatting import format_reply
 from app.bot.handlers._common import ensure_user
+from app.bot.keyboards import main_menu_keyboard
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -12,11 +14,14 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
 
     await update.effective_message.reply_text(
-        "Local Telegram Paper Reader is ready.\n\n"
-        "This bot helps you read original paper text in small chunks. "
-        "It does not summarize, translate, or explain papers.\n\n"
-        "Commands:\n"
-        "/scan - scan the local PDF inbox\n"
-        "/papers - show imported papers\n"
-        "/help - show project boundaries and commands"
+        format_reply(
+            "Local Telegram Paper Reader is ready",
+            [
+                "This bot helps you read original paper text in small chunks.",
+                "It does not summarize, translate, or explain papers.",
+                "",
+                "Use /scan, /import, /papers, /read, /progress, /settings, or /help.",
+            ],
+        ),
+        reply_markup=main_menu_keyboard(),
     )

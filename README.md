@@ -6,7 +6,7 @@ This project is intentionally not an AI summarizer, translator, or paper explain
 
 ## Current Status
 
-Phase 1 project foundation is implemented. The repository now contains a minimal Dockerized Telegram bot, SQLite initialization, shared contract skeletons, and a local inbox scanner skeleton.
+Phase 2 Telegram command shell is implemented. The repository now contains a minimal Dockerized Telegram bot, SQLite initialization, shared contract skeletons, local inbox scanner skeleton, access-controlled command handlers, inline keyboard builders, and a compact callback dispatcher skeleton.
 
 Implementation should follow:
 
@@ -31,7 +31,7 @@ The MVP should support:
 - Reading progress with a single `Mark read and next` action.
 - Basic figure/table image delivery with original captions.
 
-## Phase 1 Quick Start
+## Quick Start
 
 1. Copy `.env.example` to `.env`.
 2. Set `TELEGRAM_BOT_TOKEN` in `.env`.
@@ -43,14 +43,18 @@ docker compose build
 docker compose up
 ```
 
-The bot starts with Telegram long polling and registers these skeleton commands:
+The bot starts with Telegram long polling and registers these command-shell entries:
 
 - `/start`
 - `/help`
 - `/papers`
 - `/scan`
+- `/import`
+- `/read`
+- `/settings`
+- `/progress`
 
-`/scan` recursively checks `/app/data/inbox` for PDFs, computes SHA-256 hashes, normalizes filenames, and records file rows in SQLite. Importing, parsing, chunking, reading progress, and figure delivery are later phases.
+`/scan` recursively checks `/app/data/inbox` for PDFs, computes SHA-256 hashes, normalizes filenames, and records file rows in SQLite. Importing, parsing, chunking, reading progress, and figure delivery are later phases. Inline callbacks are parsed and routed to safe skeleton responses until those services are implemented.
 
 ## Local Development
 

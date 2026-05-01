@@ -1,1 +1,17 @@
-"""Inline keyboard builders will live here as the Telegram flow expands."""
+"""Inline keyboard builders for compact Telegram callback flows."""
+
+from app.bot.keyboards.builders import (
+    import_file_keyboard,
+    main_menu_keyboard,
+    paper_actions_keyboard,
+    reading_keyboard,
+    settings_keyboard,
+)
+
+__all__ = [
+    "import_file_keyboard",
+    "main_menu_keyboard",
+    "paper_actions_keyboard",
+    "reading_keyboard",
+    "settings_keyboard",
+]

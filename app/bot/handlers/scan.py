@@ -3,6 +3,7 @@ from __future__ import annotations
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from app.bot.formatting import format_reply
 from app.bot.handlers._common import ensure_user, get_database, get_settings
 from app.scanner import InboxScanner
 from app.storage.repositories import FileRepository
@@ -18,9 +19,14 @@ async def scan_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     result = scanner.scan()
 
     await update.effective_message.reply_text(
-        "Inbox scan complete.\n\n"
-        f"New PDFs: {result.new_count}\n"
-        f"Duplicates: {result.duplicate_count}\n"
-        f"Failed: {result.failed_count}\n\n"
-        "Phase 1 records files only; importing and parsing come later."
+        format_reply(
+            "Inbox scan complete",
+            [
+                f"New PDFs: {result.new_count}",
+                f"Duplicates: {result.duplicate_count}",
+                f"Failed: {result.failed_count}",
+                "",
+                "File tracking is active. Importing and parsing are scheduled for later phases.",
+            ],
+        )
     )
