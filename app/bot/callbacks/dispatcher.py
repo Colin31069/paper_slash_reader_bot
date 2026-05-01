@@ -14,7 +14,8 @@ from app.bot.formatting import (
 )
 from app.bot.handlers._common import ensure_user, get_database, get_settings
 from app.bot.handlers.imports import format_import_result
-from app.bot.keyboards import paper_actions_keyboard, reading_keyboard, settings_keyboard
+from app.bot.handlers.papers import _format_papers_list
+from app.bot.keyboards import paper_actions_keyboard, papers_list_keyboard, reading_keyboard, settings_keyboard
 from app.importer import ImportService
 from app.reading import ReadingService
 from app.storage.repositories import BookmarkRepository, PaperRepository, SettingsRepository
@@ -121,6 +122,26 @@ async def callback_dispatcher(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def _handle_paper_callback(query, callback: ParsedCallback, user_id, db, settings, now):
     action = callback.action
+
+    if action == "l":
+        # Paper list (same as /papers command)
+        await query.answer()
+        if query.message is None:
+            return
+        papers = PaperRepository(db).list_for_user_with_progress(user_id)
+        if not papers:
+            await query.message.reply_text(
+                format_reply(
+                    "No papers imported yet",
+                    ["Put PDFs in data/inbox and run /scan, or send a PDF to the bot."],
+                )
+            )
+        else:
+            await query.message.reply_text(
+                _format_papers_list(papers),
+                reply_markup=papers_list_keyboard(papers),
+            )
+        return
 
     if action == "o":
         # Paper detail view
@@ -349,6 +370,7 @@ async def _handle_reading_callback(query, callback: ParsedCallback, user_id, db,
             await query.answer("Invalid callback.", show_alert=True)
             return
         await query.answer("Session stopped.")
+        ReadingService(db).stop_session(user_id, paper_id, now)
         if query.message:
             await query.message.reply_text(
                 format_reply("Reading paused", ["Use /papers or tap Start to resume."]),
@@ -359,10 +381,23 @@ async def _handle_reading_callback(query, callback: ParsedCallback, user_id, db,
     if action == "a":
         # Continue reading (latest active session)
         await query.answer()
-        if query.message:
+        result = ReadingService(db).resume_active_session(user_id, now)
+        if query.message is None:
+            return
+        if not result.ok or result.value is None:
             await query.message.reply_text(
-                format_not_ready("Continue reading", "Phase 8 (use /papers to select a paper)")
+                format_reply("No active session", ["Use /papers to select a paper."])
             )
+            return
+        chunk_view = result.value
+        await query.message.reply_text(
+            format_chunk_message(chunk_view),
+            reply_markup=reading_keyboard(
+                chunk_view.paper_id,
+                chunk_view.chunk_id,
+                chunk_view.progress_version,
+            ),
+        )
         return
 
     await query.answer()

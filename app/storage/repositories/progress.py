@@ -253,6 +253,42 @@ class ProgressRepository:
             ).fetchone()
         return _progress_from_row(refreshed)
 
+    def get_active_session(self, user_id: int) -> UserProgressRecord | None:
+        """Return the user_progress row for the paper with an active reading session."""
+        with closing(self.database.read_connection()) as connection:
+            row = connection.execute(
+                """
+                SELECT up.*
+                FROM user_progress up
+                INNER JOIN reading_sessions rs
+                    ON rs.user_id = up.user_id AND rs.paper_id = up.paper_id
+                WHERE rs.user_id = ? AND rs.status = ?
+                ORDER BY rs.updated_at DESC
+                LIMIT 1
+                """,
+                (user_id, SessionStatus.ACTIVE.value),
+            ).fetchone()
+        return _progress_from_row(row) if row else None
+
+    def stop_active_session(self, user_id: int, paper_id: int, now_utc: str) -> None:
+        """Mark the active reading session for this paper as stopped."""
+        with self.database.transaction() as connection:
+            connection.execute(
+                """
+                UPDATE reading_sessions
+                SET status = ?, updated_at = ?, stopped_at = ?
+                WHERE user_id = ? AND paper_id = ? AND status = ?
+                """,
+                (
+                    SessionStatus.STOPPED.value,
+                    now_utc,
+                    now_utc,
+                    user_id,
+                    paper_id,
+                    SessionStatus.ACTIVE.value,
+                ),
+            )
+
     def delete_progress(self, user_id: int, paper_id: int) -> None:
         with self.database.transaction() as connection:
             connection.execute(

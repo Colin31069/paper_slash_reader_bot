@@ -155,7 +155,7 @@ Owned paths:
 - `tests/unit/reading/`
 - `tests/integration/reading/`
 
-Status: Completed in Phase 7. `ReadingService` implements `start_or_resume`, `mark_read_and_next`, `previous_chunk`, `get_progress_view`, `restart_paper`, and `delete_reading_record`, all delegating to existing `ProgressRepository` methods which are already transaction-safe. `/papers` command groups papers by reading status (reading / unread / completed / failed) and shows per-paper buttons. The callback dispatcher fully handles `p:o`, `p:s`, `p:rs`, `p:rp`, `p:dr`, `r:n`, `r:p`, `r:g`, `r:x`, `b:t`, `b:l`, `s:cm`, `s:id`. `ProgressView` added to shared contracts. `papers_list_keyboard` added. `PaperRecord` detail view implemented via `p:o:{paper_id}` callback.
+Status: Completed in Phase 8. `ReadingService` now also implements `resume_active_session` and `stop_session`. `ProgressRepository` now also implements `get_active_session` (joins `reading_sessions` on `status = active`) and `stop_active_session`. `/read` command resumes the active session and sends the current chunk with the reading keyboard. `/progress` command shows progress for the active session. The `r:a` (continue reading) callback is fully implemented. The `r:x` (stop reading) callback now properly stops the session in the database. The `p:l` (paper list) callback from the main menu is now handled. All reading navigation callbacks are complete: `p:l`, `p:o`, `p:s`, `p:rs`, `p:rp`, `p:dr`, `r:n`, `r:p`, `r:g`, `r:x`, `r:a`, `b:t`, `b:l`, `s:cm`, `s:id`.
 
 Deliverables:
 

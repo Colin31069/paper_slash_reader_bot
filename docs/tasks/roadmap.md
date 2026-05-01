@@ -145,6 +145,8 @@ Done when:
 
 Goal: Implement the reading loop.
 
+Status: Completed.
+
 Tasks:
 
 - Start reading.

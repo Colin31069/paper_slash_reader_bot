@@ -215,6 +215,20 @@ class ReadingService:
             )
         )
 
+    def resume_active_session(self, user_id: int, now_utc: str) -> ServiceResult[ChunkView]:
+        """Resume the most recently active reading session across all papers."""
+        progress = self.progress_repo.get_active_session(user_id)
+        if progress is None:
+            return ServiceResult.failure(
+                AppError("no_active_session", "No active reading session found.")
+            )
+        return self.start_or_resume(user_id, progress.paper_id, now_utc)
+
+    def stop_session(self, user_id: int, paper_id: int, now_utc: str) -> ServiceResult[None]:
+        """Stop the active reading session for a paper without deleting progress."""
+        self.progress_repo.stop_active_session(user_id, paper_id, now_utc)
+        return ServiceResult.success(None)
+
     def delete_reading_record(self, user_id: int, paper_id: int) -> ServiceResult[None]:
         paper = self.paper_repo.get_by_id(paper_id)
         if paper is None:

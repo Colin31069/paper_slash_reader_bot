@@ -3,8 +3,11 @@ from __future__ import annotations
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from app.bot.formatting import format_not_ready
-from app.bot.handlers._common import ensure_user
+from app.bot.formatting import format_chunk_message, format_reply
+from app.bot.handlers._common import ensure_user, get_database
+from app.bot.keyboards import reading_keyboard
+from app.reading import ReadingService
+from app.utils.time import utc_now_iso
 
 
 async def read_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -12,4 +15,24 @@ async def read_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     if user is None or update.effective_message is None:
         return
 
-    await update.effective_message.reply_text(format_not_ready("/read", "Phase 8"))
+    db = get_database(context)
+    now = utc_now_iso()
+    result = ReadingService(db).resume_active_session(user.id, now)
+    if not result.ok or result.value is None:
+        await update.effective_message.reply_text(
+            format_reply(
+                "No active session",
+                ["Use /papers to select a paper and start reading."],
+            )
+        )
+        return
+
+    chunk_view = result.value
+    await update.effective_message.reply_text(
+        format_chunk_message(chunk_view),
+        reply_markup=reading_keyboard(
+            chunk_view.paper_id,
+            chunk_view.chunk_id,
+            chunk_view.progress_version,
+        ),
+    )
