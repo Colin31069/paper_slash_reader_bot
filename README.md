@@ -6,9 +6,9 @@ This project is intentionally not an AI summarizer, translator, or paper explain
 
 ## Current Status
 
-Phases 1-5 are implemented. The repository now contains a minimal Dockerized Telegram bot, SQLite initialization and repositories, shared contracts, an access-controlled Telegram command shell, recursive local inbox scanning, Telegram PDF upload handling, and shared import orchestration for local and uploaded PDFs.
+Phases 1-10 are implemented for the local MVP. The repository contains a Dockerized Telegram bot, SQLite migrations and repositories, shared contracts, access-controlled commands, recursive inbox scanning, Telegram PDF upload handling, PDF parsing and chunking, reading progress, bookmarks, figure/page rendering, and Phase 10 hardening.
 
-The Phase 5 parser is intentionally a metadata stub: imported PDFs become `papers` records with `parse_status = pending`, but original-text extraction, chunks, figures, captions, and reading delivery remain later phases.
+The parser uses PyMuPDF to extract original text and metadata. Text-based PDFs become readable chunks; scanned-like PDFs are marked `unsupported_scanned` because OCR is outside the MVP. Empty or unreadable text extraction is marked `failed` with a clear stored error message.
 
 Implementation should follow:
 
@@ -58,9 +58,9 @@ The bot starts with Telegram long polling and registers these command-shell entr
 
 `/scan` recursively checks `/app/data/inbox` for PDFs, computes SHA-256 hashes, normalizes filenames, records file rows in SQLite, reports duplicates idempotently, and writes an optional human-readable snapshot under `data/manifests`.
 
-`/import` lists local inbox PDFs ready for import. Selecting an import button copies the PDF to canonical hash-prefixed storage under `data/papers` and creates a paper record. Sending a PDF document directly to the bot uses the same import pipeline. Duplicate imports reuse the existing paper record instead of creating another one.
+`/import` lists local inbox PDFs ready for import. Selecting an import button copies the PDF to canonical hash-prefixed storage under `data/papers`, parses it, creates chunks, and links detected figure/table captions when possible. Sending a PDF document directly to the bot uses the same import pipeline. Duplicate imports reuse the existing paper record instead of creating another one.
 
-Chunking, reading progress commands, and figure delivery are later phases. Inline callbacks outside Phase 5 import are still routed to safe skeleton responses until those services are implemented.
+`/papers`, `/read`, `/progress`, and inline buttons provide the reading loop. The primary action is `Mark read and next`; progress is stored in SQLite and survives container restart. Long Telegram chunk messages and separate figure captions are split before Telegram byte limits.
 
 ## Local Development
 
@@ -83,3 +83,14 @@ pytest
 ```
 
 Runtime data stays under `data/` and is ignored by Git except for placeholder files.
+
+## Docker Smoke Check
+
+After setting a valid `.env`, run:
+
+```bash
+docker compose build
+docker compose up
+```
+
+Then send `/start`, `/scan`, `/import`, `/papers`, and `/read` to the bot. Restart the container and run `/read` again to confirm the active reading session resumes from SQLite.

@@ -166,6 +166,8 @@ Done when:
 
 Goal: Send figures/tables after related text chunks.
 
+Status: Completed.
+
 Tasks:
 
 - Detect captions.
@@ -182,6 +184,8 @@ Done when:
 
 Goal: Harden the MVP.
 
+Status: Completed in the Phase 10 hardening pass.
+
 Tasks:
 
 - Add parser failure states.
@@ -194,3 +198,11 @@ Tasks:
 Done when:
 
 - MVP can be used locally with clear failure messages.
+
+Implementation notes:
+
+- Parser output with too little extractable text is persisted as `unsupported_scanned`.
+- Parser output with no readable paragraphs is persisted as `failed` instead of remaining in `parsing`.
+- Telegram chunk messages and separate figure captions are split before hitting Telegram byte limits.
+- Restart persistence is covered by reopening the SQLite database and resuming stored progress.
+- README and agent handoff documents reflect the current MVP behavior.

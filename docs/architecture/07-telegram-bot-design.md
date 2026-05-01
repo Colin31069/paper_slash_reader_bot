@@ -68,7 +68,13 @@ No active reading state should exist only in memory. After restart:
 - `/papers` must reconstruct categories from SQLite.
 - Old callback buttons should fail safely if their version is stale.
 
+## Telegram Length Guards
+
+- Chunk messages are split before the Telegram 4096-byte message limit.
+- The reading keyboard is attached only to the final part of a split chunk.
+- Figure/document captions stay under the 1024-byte caption limit.
+- When the original caption is too long for the media caption, send it as one or more separate text messages.
+
 ## Multi-User Rule
 
 Users share parsed paper/chunk/figure records, but progress, settings, sessions, and bookmarks are per user.
-

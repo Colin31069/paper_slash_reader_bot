@@ -7,7 +7,7 @@ from app.bot.callbacks.parser import CallbackParseError, ParsedCallback, parse_c
 from app.bot.figure_sender import send_figures_for_chunk
 from app.bot.formatting import (
     format_advance_completed,
-    format_chunk_message,
+    format_chunk_messages,
     format_not_ready,
     format_progress_message,
     format_reply,
@@ -481,14 +481,21 @@ async def _handle_settings_callback(query, callback: ParsedCallback, user_id, db
 
 async def _send_chunk_and_figures(message, chunk_view: ChunkView, user_id: int, db) -> None:
     """Send chunk text with keyboard, then send any linked figures."""
-    await message.reply_text(
-        format_chunk_message(chunk_view),
-        reply_markup=reading_keyboard(
-            chunk_view.paper_id,
-            chunk_view.chunk_id,
-            chunk_view.progress_version,
-        ),
-    )
+    chunk_messages = format_chunk_messages(chunk_view)
+    for index, chunk_message in enumerate(chunk_messages):
+        is_last = index == len(chunk_messages) - 1
+        await message.reply_text(
+            chunk_message,
+            reply_markup=(
+                reading_keyboard(
+                    chunk_view.paper_id,
+                    chunk_view.chunk_id,
+                    chunk_view.progress_version,
+                )
+                if is_last
+                else None
+            ),
+        )
     if chunk_view.related_figures:
         settings = SettingsRepository(db).get_or_create(user_id)
         await send_figures_for_chunk(message, chunk_view, settings.image_delivery)

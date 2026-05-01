@@ -145,5 +145,11 @@ helper in `app/storage/db.py`.
 - `/scan` can write JSON snapshots under `data/manifests`, but those snapshots are human-readable diagnostics only.
 - The Phase 5 import service copies imported PDFs to `data/papers/{hash_prefix}-{normalized_filename}` and updates the linked `files` row with the canonical path.
 - Telegram uploads and local inbox imports both use `ImportService.import_pdf()`.
-- Imported papers created by the Phase 5 parser stub have `parse_status = pending` and `total_chunks = 0` until Phase 6 parsing and chunking are implemented.
+
+## Phase 10 Implementation Notes
+
+- Text-based imports that produce chunks are marked `parsed`.
+- Scanned-like PDFs are marked `unsupported_scanned` on both `files` and `papers`; OCR remains outside the MVP.
+- PDFs with no extracted readable paragraphs are marked `failed` instead of being left in `parsing`.
+- Parser failure details are stored as short messages on `files.error_message` and warning/error JSON on `papers.parse_warnings_json`.
 

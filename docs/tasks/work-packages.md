@@ -210,4 +210,11 @@ Deliverables:
 - Telegram length guard tests.
 - Documentation updates.
 
+Status: Completed in Phase 10. The importer now converges scanned-like PDFs to
+`unsupported_scanned` and empty text extraction to `failed`; reparsing preserves
+those terminal states instead of marking unreadable papers as parsed. Telegram
+chunk text and separate figure captions are split to stay within message byte
+limits. Tests cover parser fixtures, import failure states, message splitting,
+and SQLite restart persistence. README and agent handoff docs were updated.
+
 Coordinate before changing module APIs owned by other packages.

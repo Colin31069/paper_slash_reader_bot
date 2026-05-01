@@ -9,13 +9,16 @@ from app.contracts.parser import ParseRequest, ParseResult
 class ParserPipeline:
     """Real PDF parser using PyMuPDF (Phase 6+)."""
 
+    def __init__(self, scanned_min_chars_per_page: int = 50) -> None:
+        self.scanned_min_chars_per_page = scanned_min_chars_per_page
+
     def parse(self, request: ParseRequest) -> ParseResult:
         from app.parser.extractor import extract_pdf_content, render_caption_pages
 
         paragraphs, captions, total_pages, title, authors, is_scanned, warnings = (
             extract_pdf_content(
                 pdf_path=request.pdf_path,
-                scanned_min_chars_per_page=50,
+                scanned_min_chars_per_page=self.scanned_min_chars_per_page,
             )
         )
 

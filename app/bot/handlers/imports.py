@@ -115,6 +115,13 @@ def format_import_result(result: ImportResult | None) -> str:
         lines.append(f"Title: {result.title}")
     if result.duplicate_of_paper_id is not None:
         lines.append(f"Duplicate of paper ID: {result.duplicate_of_paper_id}")
-    lines.append("The parser pipeline is currently a Phase 5 metadata stub; text chunks arrive in Phase 6.")
+    if result.parse_status == "parsed":
+        lines.append("Text chunks are ready. Open the paper to start reading.")
+    elif result.parse_status == "unsupported_scanned":
+        lines.append("This PDF looks scanned. OCR is not supported in the MVP.")
+    elif result.parse_status == "failed":
+        lines.append("Parsing failed. Check logs or try another text-based PDF.")
+    else:
+        lines.append("Parsing has not produced readable chunks yet.")
     title = "PDF import failed" if result.import_status == FileImportStatus.FAILED.value else "PDF import complete"
     return format_reply(title, lines)

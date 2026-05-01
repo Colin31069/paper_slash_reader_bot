@@ -5,7 +5,11 @@ from pathlib import Path
 
 from telegram import Message
 
-from app.bot.formatting import figure_needs_separate_caption, format_figure_caption
+from app.bot.formatting import (
+    figure_needs_separate_caption,
+    format_figure_caption,
+    split_telegram_text,
+)
 from app.contracts.reading import ChunkView
 from app.storage.records import FigureRecord
 
@@ -47,4 +51,5 @@ async def _send_figure(
             await message.reply_document(document=fh, caption=send_caption)
 
     if needs_separate and figure.caption_text:
-        await message.reply_text(f"Caption:\n{figure.caption_text}")
+        for caption_message in split_telegram_text(f"Caption:\n{figure.caption_text}"):
+            await message.reply_text(caption_message)

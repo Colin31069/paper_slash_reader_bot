@@ -35,6 +35,14 @@
 - Integration tests for reading progress persistence.
 - Docker smoke test.
 
+## Phase 10 Coverage
+
+- Import tests cover scanned-like PDFs and PDFs with no readable text.
+- Parser fixture tests generate small local PDFs at test time for text extraction and scanned fallback coverage.
+- Telegram formatting tests verify byte-safe message splitting.
+- Restart persistence is covered by reopening the SQLite database and loading saved progress.
+- Docker smoke testing remains documented as a local manual check because it needs Docker Desktop or Docker CLI on the host.
+
 ## Required MVP Test Fixtures
 
 Keep small test PDFs under `tests/fixtures/` when possible:
@@ -47,4 +55,3 @@ Keep small test PDFs under `tests/fixtures/` when possible:
 - PDF with `Fig.` and `Table` references.
 
 If binary fixtures are too large for the repository, document how to generate or place them locally.
-

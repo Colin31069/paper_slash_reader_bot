@@ -121,6 +121,11 @@ Before coding:
 3. Avoid touching unrelated modules.
 4. Preserve existing user or agent changes.
 
+Current MVP status: Phases 1-10 are implemented. Future agents should treat the
+Docker shell, SQLite repositories, scanner/import pipeline, parser/chunker,
+reading loop, figure delivery, and Phase 10 hardening as existing behavior to
+preserve unless the user explicitly asks for a redesign.
+
 While coding:
 
 - Keep changes scoped.
@@ -144,3 +149,5 @@ Before handoff:
 - Prefer repository/service classes around database access rather than scattering SQL across handlers.
 - Preserve original paper text exactly once extracted; transformations should only affect chunk boundaries and display metadata.
 - Keep shared enums and DTO semantics aligned with `docs/architecture/10-shared-contracts.md`.
+- Preserve Phase 10 terminal parse states: scanned-like PDFs use `unsupported_scanned`; PDFs with no readable extracted paragraphs use `failed`; readable parsed PDFs use `parsed`.
+- Use shared Telegram formatting helpers for chunks and long captions so message and caption byte limits remain guarded.

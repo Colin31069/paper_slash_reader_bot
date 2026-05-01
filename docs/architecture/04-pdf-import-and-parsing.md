@@ -28,11 +28,13 @@ Phase 5 implementation note: Telegram uploads are downloaded to `data/papers/.up
 
 Phase 5 implementation note: `/scan` may also write a human-readable snapshot under `data/manifests/`. This snapshot is not used for runtime decisions; SQLite remains the source of truth.
 
-## Phase 5 Parser Stub
+## Current Parser Pipeline
 
-The current import pipeline invokes `PendingParserPipeline`, which derives only filename-based metadata and creates a paper row with `parse_status = pending`.
+The import pipeline invokes `ParserPipeline` by default. It extracts text blocks,
+sections, paragraphs, captions, and rendered page assets through PyMuPDF, then
+hands the original text to the chunker and figure matcher.
 
-It deliberately does not extract text, sections, paragraphs, chunks, captions, figures, or tables. Those behaviors belong to Phase 6 and Phase 9.
+`PendingParserPipeline` remains available only as a test or development stub.
 
 ## Parser Output
 
@@ -67,6 +69,10 @@ If the first pages contain too little extractable text, mark the file as:
 - `parse_status = unsupported_scanned`
 
 Do not add OCR in MVP.
+
+If a PDF is not scanned-like but still produces no readable paragraphs, mark it
+as `parse_status = failed` with a short stored error message. Do not leave the
+paper in `parsing`.
 
 ## Section Detection Heuristics
 

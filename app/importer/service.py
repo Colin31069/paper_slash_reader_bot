@@ -37,7 +37,9 @@ class ImportService:
         self.figure_repository = FigureRepository(database)
         self.chunker = ChunkerService()
         self.figure_matcher = FigureMatchService()
-        self.parser_pipeline = parser_pipeline or ParserPipeline()
+        self.parser_pipeline = parser_pipeline or ParserPipeline(
+            scanned_min_chars_per_page=settings.pdf.scanned_pdf_min_chars_per_page
+        )
 
     def import_pdf(self, import_request: ImportRequest) -> ServiceResult[ImportResult]:
         source_path = Path(import_request.source_path)
@@ -110,6 +112,28 @@ class ImportService:
         try:
             self.paper_repository.mark_parse_status(paper_id, ParseStatus.PARSING.value, None, now)
             parse_result = self._run_parser(file_record, paper_id, canonical_path)
+            if self._parse_result_is_unreadable(parse_result):
+                parse_status, error_message = self._unreadable_parse_state(parse_result)
+                self.paper_repository.mark_parse_status(
+                    paper_id, parse_status, _warnings_json(parse_result), now
+                )
+                self.file_repository.mark_parse_status(
+                    file_record.id, parse_status, error_message, now
+                )
+                refreshed = self.paper_repository.get_by_id(paper_id)
+                return ServiceResult.success(
+                    ImportResult(
+                        file_id=file_record.id,
+                        paper_id=paper_id,
+                        file_hash=file_record.file_hash,
+                        import_status=FileImportStatus.IMPORTED.value,
+                        parse_status=refreshed.parse_status if refreshed else parse_status,
+                        title=refreshed.title if refreshed else paper.title,
+                        total_chunks=0,
+                        total_figures=0,
+                        duplicate_of_paper_id=None,
+                    )
+                )
             total_chunks, _ = self._persist_chunks(parse_result, file_record.id, paper_id, now)
             refreshed = self.paper_repository.get_by_id(paper_id)
             return ServiceResult.success(
@@ -127,8 +151,9 @@ class ImportService:
             )
         except Exception as exc:
             self.paper_repository.mark_parse_status(
-                paper_id, ParseStatus.FAILED.value, str(exc), now
+                paper_id, ParseStatus.FAILED.value, _error_json("reparse_failed", str(exc)), now
             )
+            self.file_repository.mark_parse_status(file_record.id, ParseStatus.FAILED.value, str(exc), now)
             return ServiceResult.failure(AppError("reparse_failed", str(exc)))
 
     # ------------------------------------------------------------------
@@ -154,6 +179,7 @@ class ImportService:
     ) -> ImportResult:
         self.file_repository.mark_importing(file_record.id, now_utc)
         canonical_path = self._canonical_pdf_path(file_record)
+        paper_id_for_failure: int | None = None
         try:
             canonical_path.parent.mkdir(parents=True, exist_ok=True)
             if source_path.resolve() != canonical_path.resolve():
@@ -161,11 +187,7 @@ class ImportService:
 
             parse_result = self._run_parser(file_record, None, canonical_path)
 
-            initial_status = (
-                ParseStatus.UNSUPPORTED_SCANNED.value
-                if parse_result.is_scanned_like
-                else ParseStatus.PARSING.value
-            )
+            initial_status = self._initial_parse_status(parse_result)
             warnings_json = _warnings_json(parse_result)
             paper = self.paper_repository.create_paper_from_parse(
                 file_id=file_record.id,
@@ -177,18 +199,20 @@ class ImportService:
                 parse_warnings_json=warnings_json,
                 now_utc=now_utc,
             )
+            paper_id_for_failure = paper.id
             self.file_repository.mark_imported(
                 file_record.id, str(canonical_path), paper.id, now_utc
             )
 
             total_chunks = 0
-            if not parse_result.is_scanned_like and parse_result.paragraphs:
+            if self._parse_result_is_readable(parse_result):
                 total_chunks, _ = self._persist_chunks(
                     parse_result, file_record.id, paper.id, now_utc
                 )
             else:
+                _, error_message = self._unreadable_parse_state(parse_result)
                 self.file_repository.mark_parse_status(
-                    file_record.id, initial_status, None, now_utc
+                    file_record.id, initial_status, error_message, now_utc
                 )
 
             refreshed_paper = self.paper_repository.get_by_id(paper.id) or paper
@@ -201,9 +225,16 @@ class ImportService:
             )
         except Exception as exc:
             self.file_repository.mark_failed(file_record.id, str(exc), now_utc)
+            if paper_id_for_failure is not None:
+                self.paper_repository.mark_parse_status(
+                    paper_id_for_failure,
+                    ParseStatus.FAILED.value,
+                    _error_json("parse_failed", str(exc)),
+                    now_utc,
+                )
             return ImportResult(
                 file_id=file_record.id,
-                paper_id=None,
+                paper_id=paper_id_for_failure,
                 file_hash=file_record.file_hash,
                 import_status=FileImportStatus.FAILED.value,
                 parse_status=ParseStatus.FAILED.value,
@@ -322,10 +353,42 @@ class ImportService:
             / f"{hash_prefix}-{file_record.normalized_filename}"
         )
 
+    def _initial_parse_status(self, parse_result: ParseResult) -> str:
+        if parse_result.is_scanned_like:
+            return ParseStatus.UNSUPPORTED_SCANNED.value
+        if not parse_result.paragraphs:
+            return ParseStatus.FAILED.value
+        return ParseStatus.PARSING.value
+
+    def _parse_result_is_readable(self, parse_result: ParseResult) -> bool:
+        return not self._parse_result_is_unreadable(parse_result)
+
+    def _parse_result_is_unreadable(self, parse_result: ParseResult) -> bool:
+        return parse_result.is_scanned_like or not parse_result.paragraphs
+
+    def _unreadable_parse_state(self, parse_result: ParseResult) -> tuple[str, str]:
+        if parse_result.is_scanned_like:
+            return (
+                ParseStatus.UNSUPPORTED_SCANNED.value,
+                "PDF appears to be scanned or has too little extractable text. OCR is not supported in the MVP.",
+            )
+        return (
+            ParseStatus.FAILED.value,
+            "No readable text paragraphs were extracted from the PDF.",
+        )
+
 
 def _warnings_json(parse_result: ParseResult) -> str:
     return json.dumps(
         [w.__dict__ for w in parse_result.warnings],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
+def _error_json(code: str, message: str) -> str:
+    return json.dumps(
+        [{"code": code, "message": message, "page_number": None, "details": None}],
         ensure_ascii=False,
         separators=(",", ":"),
     )

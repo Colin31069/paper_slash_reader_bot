@@ -4,7 +4,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from app.bot.figure_sender import send_figures_for_chunk
-from app.bot.formatting import format_chunk_message, format_reply
+from app.bot.formatting import format_chunk_messages, format_reply
 from app.bot.handlers._common import ensure_user, get_database
 from app.bot.keyboards import reading_keyboard
 from app.reading import ReadingService
@@ -30,14 +30,21 @@ async def read_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
 
     chunk_view = result.value
-    await update.effective_message.reply_text(
-        format_chunk_message(chunk_view),
-        reply_markup=reading_keyboard(
-            chunk_view.paper_id,
-            chunk_view.chunk_id,
-            chunk_view.progress_version,
-        ),
-    )
+    chunk_messages = format_chunk_messages(chunk_view)
+    for index, chunk_message in enumerate(chunk_messages):
+        is_last = index == len(chunk_messages) - 1
+        await update.effective_message.reply_text(
+            chunk_message,
+            reply_markup=(
+                reading_keyboard(
+                    chunk_view.paper_id,
+                    chunk_view.chunk_id,
+                    chunk_view.progress_version,
+                )
+                if is_last
+                else None
+            ),
+        )
     if chunk_view.related_figures:
         settings = SettingsRepository(db).get_or_create(user.id)
         await send_figures_for_chunk(update.effective_message, chunk_view, settings.image_delivery)
