@@ -87,3 +87,54 @@ class PaperProgressView:
     reading_status: str | None
     current_chunk_id: int | None
     progress_version: int | None
+
+
+@dataclass(frozen=True)
+class UserProgressRecord:
+    id: int
+    user_id: int
+    paper_id: int
+    current_chunk_id: int
+    reading_status: str
+    progress_version: int
+    settings_snapshot_json: str | None
+    started_at: str
+    updated_at: str
+    completed_at: str | None
+
+
+@dataclass(frozen=True)
+class AdvanceResult:
+    status: str
+    current_chunk_id: int | None
+    progress_version: int
+    completed: bool
+    duplicate_or_stale_callback: bool
+
+
+@dataclass(frozen=True)
+class BookmarkRecord:
+    id: int
+    user_id: int
+    paper_id: int
+    chunk_id: int
+    created_at: str
+
+
+@dataclass(frozen=True)
+class BookmarkToggleResult:
+    bookmarked: bool
+    bookmark: BookmarkRecord | None
+
+
+@dataclass(frozen=True)
+class SettingsRecord:
+    id: int
+    user_id: int
+    chunking_mode: str
+    paragraphs_per_chunk: int | None
+    target_words: int | None
+    image_delivery: str
+    timezone: str
+    created_at: str
+    updated_at: str
