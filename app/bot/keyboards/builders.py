@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
+from app.storage.records import FileRecord
+
 
 MAX_CALLBACK_BYTES = 64
 
@@ -72,6 +74,15 @@ def settings_keyboard() -> InlineKeyboardMarkup:
 
 def import_file_keyboard(file_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([[InlineKeyboardButton("Import file", callback_data=_callback(f"i:f:{file_id}"))]])
+
+
+def import_files_keyboard(files: list[FileRecord]) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton(f"Import #{file_record.id}", callback_data=_callback(f"i:f:{file_record.id}"))]
+            for file_record in files
+        ]
+    )
 
 
 def _callback(callback_data: str) -> str:

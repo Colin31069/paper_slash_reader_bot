@@ -102,6 +102,8 @@ Deliverables:
 
 Do not treat JSON snapshots as source of truth.
 
+Status: Completed. `InboxScanner` recursively scans PDFs, computes streaming SHA-256 hashes, records new files in SQLite, reports duplicates idempotently by hash, and can write human-readable scan snapshots.
+
 ## Package E: PDF Parser And Chunker
 
 Owned paths:
@@ -182,6 +184,8 @@ Deliverables:
 - Clear import and parse status transitions.
 
 Do not put parsing heuristics directly in the import service.
+
+Status: Completed for Phase 5. `ImportService` imports tracked local PDFs and Telegram uploads through a shared hash-based pipeline, copies files into canonical `data/papers` storage, creates one paper record per file hash, and invokes the Phase 5 pending parser stub. Full parser, chunker, and figure matching integration remains Package E/F work.
 
 ## Package H: MVP Hardening
 

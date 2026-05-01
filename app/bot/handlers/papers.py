@@ -21,7 +21,7 @@ async def papers_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 "No papers are imported yet",
                 [
                     "Put PDFs in data/inbox and run /scan.",
-                    "Use /import when Phase 5 import support is implemented.",
+                    "Use /import to import a tracked local PDF, or send a PDF document to the bot.",
                 ],
             )
         )

@@ -2,6 +2,7 @@
 
 from app.bot.keyboards.builders import (
     import_file_keyboard,
+    import_files_keyboard,
     main_menu_keyboard,
     paper_actions_keyboard,
     reading_keyboard,
@@ -10,6 +11,7 @@ from app.bot.keyboards.builders import (
 
 __all__ = [
     "import_file_keyboard",
+    "import_files_keyboard",
     "main_menu_keyboard",
     "paper_actions_keyboard",
     "reading_keyboard",

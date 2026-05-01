@@ -6,7 +6,9 @@ This project is intentionally not an AI summarizer, translator, or paper explain
 
 ## Current Status
 
-Phase 2 Telegram command shell is implemented. The repository now contains a minimal Dockerized Telegram bot, SQLite initialization, shared contract skeletons, local inbox scanner skeleton, access-controlled command handlers, inline keyboard builders, and a compact callback dispatcher skeleton.
+Phases 1-5 are implemented. The repository now contains a minimal Dockerized Telegram bot, SQLite initialization and repositories, shared contracts, an access-controlled Telegram command shell, recursive local inbox scanning, Telegram PDF upload handling, and shared import orchestration for local and uploaded PDFs.
+
+The Phase 5 parser is intentionally a metadata stub: imported PDFs become `papers` records with `parse_status = pending`, but original-text extraction, chunks, figures, captions, and reading delivery remain later phases.
 
 Implementation should follow:
 
@@ -54,7 +56,11 @@ The bot starts with Telegram long polling and registers these command-shell entr
 - `/settings`
 - `/progress`
 
-`/scan` recursively checks `/app/data/inbox` for PDFs, computes SHA-256 hashes, normalizes filenames, and records file rows in SQLite. Importing, parsing, chunking, reading progress, and figure delivery are later phases. Inline callbacks are parsed and routed to safe skeleton responses until those services are implemented.
+`/scan` recursively checks `/app/data/inbox` for PDFs, computes SHA-256 hashes, normalizes filenames, records file rows in SQLite, reports duplicates idempotently, and writes an optional human-readable snapshot under `data/manifests`.
+
+`/import` lists local inbox PDFs ready for import. Selecting an import button copies the PDF to canonical hash-prefixed storage under `data/papers` and creates a paper record. Sending a PDF document directly to the bot uses the same import pipeline. Duplicate imports reuse the existing paper record instead of creating another one.
+
+Chunking, reading progress commands, and figure delivery are later phases. Inline callbacks outside Phase 5 import are still routed to safe skeleton responses until those services are implemented.
 
 ## Local Development
 

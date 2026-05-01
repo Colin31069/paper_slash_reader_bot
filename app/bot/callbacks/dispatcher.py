@@ -5,7 +5,10 @@ from telegram.ext import ContextTypes
 
 from app.bot.callbacks.parser import CallbackParseError, ParsedCallback, parse_callback_data
 from app.bot.formatting import format_not_ready, format_reply
-from app.bot.handlers._common import ensure_user
+from app.bot.handlers._common import ensure_user, get_database, get_settings
+from app.bot.handlers.imports import format_import_result
+from app.bot.keyboards import paper_actions_keyboard
+from app.importer import ImportService
 
 
 async def callback_dispatcher(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -22,6 +25,29 @@ async def callback_dispatcher(update: Update, context: ContextTypes.DEFAULT_TYPE
         callback = parse_callback_data(query.data)
     except CallbackParseError:
         await query.answer("This button is no longer valid.", show_alert=True)
+        return
+
+    if callback.namespace == "i" and callback.action == "f":
+        try:
+            file_id = callback.int_arg(0)
+        except CallbackParseError:
+            await query.answer("This import button is no longer valid.", show_alert=True)
+            return
+
+        await query.answer("Importing PDF...")
+        result = ImportService(get_database(context), get_settings(context)).import_tracked_file(file_id)
+        if query.message is not None:
+            if result.ok and result.value is not None:
+                await query.message.reply_text(
+                    format_import_result(result.value),
+                    reply_markup=paper_actions_keyboard(result.value.paper_id)
+                    if result.value.paper_id is not None
+                    else None,
+                )
+            else:
+                await query.message.reply_text(
+                    format_reply("Import failed", [result.error.message if result.error else "Unknown error."])
+                )
         return
 
     await query.answer()

@@ -139,3 +139,11 @@ helper in `app/storage/db.py`.
 - `FigureRepository.replace_figures_for_paper()` clears prior figure rows and chunk-figure links for the paper before inserting replacement figure metadata.
 - Integration tests under `tests/integration/storage/` verify clean DB initialization, core record creation, chunk and figure relations, idempotent progress advancement, bookmarks, and settings.
 
+## Phase 4 And 5 Implementation Notes
+
+- `files.file_hash` remains the duplicate detection key. Scanner duplicates are reported from SQLite by hash and do not create duplicate `files` rows.
+- `/scan` can write JSON snapshots under `data/manifests`, but those snapshots are human-readable diagnostics only.
+- The Phase 5 import service copies imported PDFs to `data/papers/{hash_prefix}-{normalized_filename}` and updates the linked `files` row with the canonical path.
+- Telegram uploads and local inbox imports both use `ImportService.import_pdf()`.
+- Imported papers created by the Phase 5 parser stub have `parse_status = pending` and `total_chunks = 0` until Phase 6 parsing and chunking are implemented.
+

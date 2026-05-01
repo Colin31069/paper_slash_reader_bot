@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from contextlib import closing
 
-from app.contracts import FileImportStatus, ParseStatus
+from app.contracts import FileImportStatus, ParseStatus, SourceType
 from app.storage.db import Database
 from app.storage.records import FileRecord
 
@@ -31,15 +31,18 @@ class FileRepository:
         file_hash: str,
         file_size: int,
         last_seen_at: str,
+        telegram_file_id: str | None = None,
+        telegram_file_unique_id: str | None = None,
     ) -> FileRecord:
         with self.database.transaction() as connection:
             cursor = connection.execute(
                 """
                 INSERT INTO files (
                     source_type, original_filename, normalized_filename, file_path, file_hash,
-                    file_size, last_seen_at, import_status, parse_status, created_at, updated_at
+                    file_size, telegram_file_id, telegram_file_unique_id, last_seen_at,
+                    import_status, parse_status, created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     source_type,
@@ -48,6 +51,8 @@ class FileRepository:
                     file_path,
                     file_hash,
                     file_size,
+                    telegram_file_id,
+                    telegram_file_unique_id,
                     last_seen_at,
                     FileImportStatus.SEEN.value,
                     ParseStatus.PENDING.value,
@@ -121,10 +126,48 @@ class FileRepository:
                 (parse_status, error_message, now_utc, file_id),
             )
 
+    def mark_failed(self, file_id: int, error_message: str, now_utc: str) -> None:
+        with self.database.transaction() as connection:
+            connection.execute(
+                """
+                UPDATE files
+                SET import_status = ?, parse_status = ?, error_message = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    FileImportStatus.FAILED.value,
+                    ParseStatus.FAILED.value,
+                    error_message,
+                    now_utc,
+                    file_id,
+                ),
+            )
+
     def count_all(self) -> int:
         with closing(self.database.read_connection()) as connection:
             row = connection.execute("SELECT COUNT(*) AS count FROM files").fetchone()
         return int(row["count"])
+
+    def list_local_import_candidates(self, *, limit: int = 20) -> list[FileRecord]:
+        statuses = (
+            FileImportStatus.SEEN.value,
+            FileImportStatus.NOT_IMPORTED.value,
+            FileImportStatus.FAILED.value,
+        )
+        placeholders = ",".join("?" for _ in statuses)
+        with closing(self.database.read_connection()) as connection:
+            rows = connection.execute(
+                f"""
+                SELECT *
+                FROM files
+                WHERE source_type = ?
+                  AND import_status IN ({placeholders})
+                ORDER BY last_seen_at DESC, id DESC
+                LIMIT ?
+                """,
+                (SourceType.LOCAL_INBOX.value, *statuses, limit),
+            ).fetchall()
+        return [_file_from_row(row) for row in rows]
 
 
 def _file_from_row(row: sqlite3.Row) -> FileRecord:

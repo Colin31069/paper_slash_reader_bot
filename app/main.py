@@ -4,10 +4,11 @@ import logging
 import sys
 
 from telegram.ext import Application, CommandHandler
-from telegram.ext import CallbackQueryHandler
+from telegram.ext import CallbackQueryHandler, MessageHandler, filters
 
 from app.bot.callbacks import callback_dispatcher
 from app.bot.handlers import (
+    document_upload_handler,
     help_command,
     import_command,
     papers_command,
@@ -48,6 +49,7 @@ def main() -> None:
     application.add_handler(CommandHandler("settings", settings_command))
     application.add_handler(CommandHandler("progress", progress_command))
     application.add_handler(CallbackQueryHandler(callback_dispatcher))
+    application.add_handler(MessageHandler(filters.Document.ALL, document_upload_handler))
 
     logging.getLogger(__name__).info("Starting Telegram long polling.")
     application.run_polling(close_loop=False)

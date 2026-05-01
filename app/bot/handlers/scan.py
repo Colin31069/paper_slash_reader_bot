@@ -15,8 +15,12 @@ async def scan_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
 
     settings = get_settings(context)
-    scanner = InboxScanner(settings.storage.inbox_dir, FileRepository(get_database(context)))
-    result = scanner.scan()
+    scanner = InboxScanner(
+        settings.storage.inbox_dir,
+        FileRepository(get_database(context)),
+        settings.storage.manifests_dir,
+    )
+    result = scanner.scan(write_snapshot=True)
 
     await update.effective_message.reply_text(
         format_reply(
@@ -25,8 +29,9 @@ async def scan_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 f"New PDFs: {result.new_count}",
                 f"Duplicates: {result.duplicate_count}",
                 f"Failed: {result.failed_count}",
+                f"Snapshot: {result.snapshot_path}" if result.snapshot_path else "",
                 "",
-                "File tracking is active. Importing and parsing are scheduled for later phases.",
+                "Use /import to import newly tracked local PDFs.",
             ],
         )
     )

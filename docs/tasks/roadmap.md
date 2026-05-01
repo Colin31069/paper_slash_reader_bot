@@ -68,6 +68,8 @@ Done when:
 
 Goal: Track local PDFs.
 
+Status: Completed in the Phase 4 scanner implementation.
+
 Tasks:
 
 - Recursively scan `data/inbox`.
@@ -81,10 +83,13 @@ Done when:
 
 - `/scan` shows new, duplicate, and failed files.
 - Re-running `/scan` is idempotent.
+- Scan snapshots can be written under `data/manifests` for human inspection only.
 
 ## Phase 5: PDF Upload And Import
 
 Goal: Import PDFs from Telegram and local inbox.
+
+Status: Completed with a Phase 5 metadata parser stub. Full text parsing and chunk creation remain Phase 6.
 
 Tasks:
 
@@ -98,6 +103,7 @@ Done when:
 
 - A Telegram PDF and a local PDF can become paper records.
 - Duplicate imports do not create duplicate papers.
+- Imported paper records currently use `parse_status = pending` until the Phase 6 parser/chunker replaces the stub.
 
 ## Phase 6: PDF Text Parsing And Chunking
 

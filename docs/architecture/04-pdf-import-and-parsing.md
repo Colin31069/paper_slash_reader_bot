@@ -14,6 +14,8 @@
 8. Bot creates or updates `files`.
 9. Bot invokes the parsing pipeline.
 
+Phase 5 implementation note: Telegram uploads are downloaded to `data/papers/.uploads/{user_id}/` first, then the shared import service copies the file to the canonical hash-prefixed path under `data/papers/`.
+
 ### Local Inbox
 
 1. User places PDF files in `data/inbox/`.
@@ -23,6 +25,14 @@
 5. Scanner updates `files`.
 6. User runs `/import` and selects a file.
 7. Import service copies the file to canonical storage and invokes the parser.
+
+Phase 5 implementation note: `/scan` may also write a human-readable snapshot under `data/manifests/`. This snapshot is not used for runtime decisions; SQLite remains the source of truth.
+
+## Phase 5 Parser Stub
+
+The current import pipeline invokes `PendingParserPipeline`, which derives only filename-based metadata and creates a paper row with `parse_status = pending`.
+
+It deliberately does not extract text, sections, paragraphs, chunks, captions, figures, or tables. Those behaviors belong to Phase 6 and Phase 9.
 
 ## Parser Output
 
@@ -69,4 +79,3 @@ Use a conservative combination of:
 - Position and spacing.
 
 If uncertain, treat the text as a paragraph.
-
