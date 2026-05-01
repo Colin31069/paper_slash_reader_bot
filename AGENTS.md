@@ -48,6 +48,7 @@ All user-facing paper content must preserve the paper's original wording.
 ## Repository Map
 
 - `app/bot/`: Telegram command handlers, callback handlers, keyboards.
+- `app/contracts/`: Shared enums, DTOs, service result objects, and interface-level contracts.
 - `app/importer/`: PDF import orchestration from Telegram uploads and local inbox files.
 - `app/parser/`: PDF text, layout, section, paragraph, page extraction.
 - `app/chunker/`: Original-text chunk creation.
@@ -73,10 +74,13 @@ Start with:
 1. `docs/architecture/00-overview.md`
 2. `docs/architecture/01-product-boundaries.md`
 3. `docs/architecture/02-system-architecture.md`
-4. `docs/tasks/roadmap.md`
-5. `docs/tasks/work-packages.md`
+4. `docs/architecture/10-shared-contracts.md`
+5. `docs/tasks/roadmap.md`
+6. `docs/tasks/work-packages.md`
 
 For implementation tasks, read the architecture document matching the module you touch.
+
+`docs/architecture/10-shared-contracts.md` is the authoritative contract for status values, callback data, repository interfaces, parser/chunker/figure DTOs, and service result shapes. Do not invent incompatible interfaces in individual modules.
 
 ## State Management Rules
 
@@ -139,3 +143,4 @@ Before handoff:
 - Use explicit module names.
 - Prefer repository/service classes around database access rather than scattering SQL across handlers.
 - Preserve original paper text exactly once extracted; transformations should only affect chunk boundaries and display metadata.
+- Keep shared enums and DTO semantics aligned with `docs/architecture/10-shared-contracts.md`.

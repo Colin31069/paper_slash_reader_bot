@@ -9,15 +9,17 @@ This project uses `AGENTS.md` as the primary agent instruction file. Read it fir
 - Do not add AI summarization, translation, interpretation, or figure understanding.
 - When you implement a module, update the corresponding file under `docs/architecture/` only if the design changes.
 - When you take a task, check `docs/tasks/work-packages.md` and keep your edits inside the work package boundary whenever possible.
+- Treat `docs/architecture/10-shared-contracts.md` as the shared interface contract. Do not invent alternate status values, callback formats, repository method names, or parser/chunker DTO shapes without updating that file.
 - If a task requires broader changes, document the reason in your final handoff.
 
 ## Suggested First Reading Order
 
 1. `AGENTS.md`
 2. `docs/architecture/00-overview.md`
-3. `docs/tasks/roadmap.md`
-4. `docs/tasks/work-packages.md`
-5. The architecture document for the specific module being implemented.
+3. `docs/architecture/10-shared-contracts.md`
+4. `docs/tasks/roadmap.md`
+5. `docs/tasks/work-packages.md`
+6. The architecture document for the specific module being implemented.
 
 ## Handoff Format
 
@@ -39,4 +41,3 @@ Remaining work:
 Notes:
 - ...
 ```
-

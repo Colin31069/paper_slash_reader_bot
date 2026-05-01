@@ -2,6 +2,25 @@
 
 Use these as assignable units for Codex or Claude agents. Each package has a primary ownership boundary.
 
+All packages must follow `docs/architecture/10-shared-contracts.md`. Shared status values, callback formats, DTO field names, and repository method semantics must not drift between packages.
+
+## Package 0: Shared Contracts
+
+Owned paths:
+
+- `app/contracts/`
+- `docs/architecture/10-shared-contracts.md`
+- shared imports needed by other packages
+
+Deliverables:
+
+- Python enums or constants for domain status values.
+- Dataclasses or typed DTOs for parser, chunker, figure matching, import, reading, and service results.
+- App error/result primitives.
+- No Telegram, PDF, or SQLite side effects.
+
+This package may be implemented first or folded into Package A if one agent owns the foundation work.
+
 ## Package A: Docker And Project Foundation
 
 Owned paths:
@@ -12,12 +31,14 @@ Owned paths:
 - `README.md`
 - `config/`
 - `app/config/`
+- `app/contracts/`
 - `app/main.py`
 
 Deliverables:
 
 - Runnable Docker service.
 - Settings loader.
+- Shared contract package skeleton.
 - Bot startup entry point.
 - Clear startup errors when token/config is missing.
 
@@ -39,6 +60,7 @@ Deliverables:
 - DB connection helpers.
 - Repository interfaces for users, files, papers, chunks, figures, progress, bookmarks, settings.
 - Transaction helper for reading progress updates.
+- Method semantics aligned with shared contracts.
 
 Do not place SQL in Telegram handlers.
 
@@ -57,6 +79,7 @@ Deliverables:
 - Access control.
 - Compact callback data parser.
 - Inline keyboard builders.
+- Callback grammar aligned with shared contracts.
 
 Do not implement parser internals in this package.
 
@@ -97,6 +120,7 @@ Deliverables:
 - Title, section, subsection, paragraph detection.
 - Chunk generation by paragraph count and target words.
 - Chunk metadata persistence handoff.
+- Parser and chunker DTOs aligned with shared contracts.
 
 Do not add AI summarization, translation, or explanation.
 
@@ -114,6 +138,7 @@ Deliverables:
 - Caption label matching.
 - Page crop or full-page render fallback.
 - Image metadata persistence handoff.
+- Figure matching DTOs aligned with shared contracts.
 
 Do not add AI image interpretation.
 
@@ -135,6 +160,7 @@ Deliverables:
 - Paper status categories.
 - Progress display.
 - Idempotent callback behavior.
+- Reading service return views aligned with shared contracts.
 
 Make all progress updates transaction-safe.
 

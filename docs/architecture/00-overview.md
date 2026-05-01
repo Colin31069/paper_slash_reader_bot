@@ -28,6 +28,7 @@ The product is a reader, not an AI assistant.
 ## Major Components
 
 - Telegram bot layer.
+- Shared contracts layer.
 - Import service.
 - Inbox scanner.
 - PDF parser.
@@ -47,4 +48,3 @@ The product is a reader, not an AI assistant.
 - Chunks are generated from original PDF text.
 - Reading progress survives container restart.
 - Figure/table images are sent after matching text chunks when possible.
-

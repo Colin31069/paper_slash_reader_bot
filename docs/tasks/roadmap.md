@@ -10,6 +10,7 @@ Tasks:
 - Add Dockerfile and docker-compose.yml.
 - Add `.env.example`.
 - Add config loading skeleton.
+- Add shared contract module skeleton aligned with `docs/architecture/10-shared-contracts.md`.
 - Add SQLite initialization skeleton.
 - Add Telegram bot startup skeleton.
 - Add `/start`, `/help`, `/papers`, `/scan` skeleton commands.
@@ -22,6 +23,7 @@ Done when:
 - Bot starts with a valid token.
 - `/start`, `/help`, `/papers`, and `/scan` return basic replies.
 - SQLite persists under `data/db`.
+- Initial code structure does not contradict shared contracts.
 
 ## Phase 2: Telegram Bot Basic Commands
 
@@ -177,4 +179,3 @@ Tasks:
 Done when:
 
 - MVP can be used locally with clear failure messages.
-

@@ -5,6 +5,7 @@
 ```mermaid
 flowchart TD
   U["Telegram User"] --> B["Telegram Bot"]
+  SC["Shared Contracts"]
   B --> H["Handlers and Callbacks"]
   H --> IS["Import Service"]
   H --> RS["Reading Service"]
@@ -21,6 +22,12 @@ flowchart TD
   IS --> PA["data/papers"]
   F --> EX["data/extracted"]
   B --> LG["data/logs"]
+  SC -.-> H
+  SC -.-> IS
+  SC -.-> P
+  SC -.-> C
+  SC -.-> F
+  SC -.-> RS
 ```
 
 ## Runtime Flow
@@ -37,6 +44,7 @@ flowchart TD
 
 | Service | Responsibility |
 |---|---|
+| Shared contracts | Common enums, DTOs, callback grammar, result objects, and repository interface expectations |
 | Bot handlers | Telegram command and message entry points |
 | Callback dispatcher | Parse compact callback data and call services |
 | Import service | Normalize imported files and invoke parsing pipeline |
@@ -54,4 +62,3 @@ flowchart TD
 - All state changes that advance progress must be transaction-safe.
 - Repeated callback clicks must be idempotent.
 - The app should tolerate container restart at any point after a transaction commits.
-

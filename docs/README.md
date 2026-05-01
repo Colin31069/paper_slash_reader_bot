@@ -14,6 +14,7 @@ This folder contains architecture documents and assignable work packages for AI 
 - `architecture/07-telegram-bot-design.md`
 - `architecture/08-docker-local-deployment.md`
 - `architecture/09-error-handling-and-testing.md`
+- `architecture/10-shared-contracts.md`
 
 ## Tasks
 
@@ -24,4 +25,3 @@ This folder contains architecture documents and assignable work packages for AI 
 ## Decisions
 
 - `decisions/0001-local-first-sqlite.md`
-

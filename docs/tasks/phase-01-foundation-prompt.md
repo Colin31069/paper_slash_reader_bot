@@ -11,6 +11,7 @@ Read first:
 - docs/architecture/00-overview.md
 - docs/architecture/02-system-architecture.md
 - docs/architecture/03-data-model.md
+- docs/architecture/10-shared-contracts.md
 - docs/tasks/roadmap.md
 - docs/tasks/work-packages.md
 
@@ -23,6 +24,7 @@ Hard rules:
 - Keep all runtime data under data/ volumes.
 - Use SQLite as the formal state store.
 - Keep Telegram callback data compact.
+- Follow the shared contracts for status values, callback formats, DTO field names, and repository method semantics.
 - Use English for code and docs.
 
 Create or update:
@@ -46,6 +48,7 @@ Create or update:
 3. Python package skeleton
    - `app/main.py`
    - `app/config/settings.py`
+   - `app/contracts/`
    - `app/storage/db.py`
    - `app/scanner/inbox_scanner.py`
    - `app/bot/handlers/start.py`
@@ -65,6 +68,13 @@ Create or update:
    - Enable foreign keys.
    - Attempt WAL mode.
    - Add `scripts/init_db.py`.
+
+4a. Shared contracts skeleton
+   - Add Python modules under `app/contracts/` for:
+     - enums/status constants
+     - service result and app error types
+     - parser/chunker/figure/import/reading DTO stubs
+   - The modules may be minimal, but names and fields should follow `docs/architecture/10-shared-contracts.md`.
 
 5. Telegram bot startup
    - Load env/config.
@@ -94,4 +104,3 @@ Done when:
 - `/scan` records PDFs from `data/inbox`.
 - Restarting the container keeps SQLite records under `data/db`.
 ```
-

@@ -11,6 +11,7 @@ Architecture and agent handoff documents are being prepared. Implementation shou
 - `AGENTS.md`
 - `CLAUDE.md`
 - `docs/architecture/`
+- `docs/architecture/10-shared-contracts.md`
 - `docs/tasks/`
 
 ## MVP Goal
@@ -27,4 +28,3 @@ The MVP should support:
 - Original-text parsing and chunk delivery.
 - Reading progress with a single `Mark read and next` action.
 - Basic figure/table image delivery with original captions.
-
