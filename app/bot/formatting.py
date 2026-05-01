@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from app.contracts.reading import AdvanceView, ChunkView, ProgressView
+from app.storage.records import FigureRecord
+
+# Telegram caption limit for photos and documents (bytes, UTF-8).
+TELEGRAM_CAPTION_LIMIT = 1024
 
 
 def format_reply(title: str, lines: Iterable[str] = ()) -> str:
@@ -83,3 +87,18 @@ def format_advance_completed() -> str:
 
 def format_stale_callback() -> str:
     return "This button is from an earlier state. Showing current position."
+
+
+def format_figure_caption(figure: FigureRecord, paper_short_title: str) -> str:
+    """Short inline caption used as Telegram document/photo caption."""
+    label = figure.figure_label or "Figure"
+    return f"{label}\nPaper: {paper_short_title}\nPage: {figure.page_number}"
+
+
+def figure_needs_separate_caption(figure: FigureRecord, paper_short_title: str) -> bool:
+    """True when the full caption text is too long to fit inline."""
+    if not figure.caption_text:
+        return False
+    inline = format_figure_caption(figure, paper_short_title)
+    full = f"{inline}\n\n{figure.caption_text}"
+    return len(full.encode("utf-8")) > TELEGRAM_CAPTION_LIMIT

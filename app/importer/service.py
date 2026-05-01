@@ -8,13 +8,15 @@ from app.chunker import ChunkerService
 from app.config import Settings
 from app.contracts import FileImportStatus, ParseStatus, ServiceResult
 from app.contracts.chunker import ChunkRequest
+from app.contracts.figures import ChunkFigureCreate, FigureMatchRequest
 from app.contracts.imports import ImportRequest, ImportResult
 from app.contracts.parser import ParseRequest, ParseResult
 from app.contracts.results import AppError
+from app.figures import FigureMatchService
 from app.parser import ParserPipeline, PendingParserPipeline
 from app.storage import Database
-from app.storage.records import FileRecord, PaperRecord
-from app.storage.repositories import ChunkRepository, FileRepository, PaperRepository
+from app.storage.records import ChunkRecord, FileRecord, PaperRecord
+from app.storage.repositories import ChunkRepository, FileRepository, FigureRepository, PaperRepository
 from app.utils.filenames import normalize_filename
 from app.utils.hashing import sha256_file
 from app.utils.time import utc_now_iso
@@ -32,7 +34,9 @@ class ImportService:
         self.file_repository = FileRepository(database)
         self.paper_repository = PaperRepository(database)
         self.chunk_repository = ChunkRepository(database)
+        self.figure_repository = FigureRepository(database)
         self.chunker = ChunkerService()
+        self.figure_matcher = FigureMatchService()
         self.parser_pipeline = parser_pipeline or ParserPipeline()
 
     def import_pdf(self, import_request: ImportRequest) -> ServiceResult[ImportResult]:
@@ -234,7 +238,7 @@ class ImportService:
         paper_id: int,
         now_utc: str,
     ) -> tuple[int, int]:
-        """Chunk paragraphs and persist to DB. Updates paper and file parse status."""
+        """Chunk paragraphs, match figures, and persist to DB."""
         chunk_plan = self.chunker.build_chunks(
             ChunkRequest(
                 paper_id=paper_id,
@@ -249,12 +253,67 @@ class ImportService:
         )
         total_chunks = len(chunk_records)
         self.paper_repository.update_total_chunks(paper_id, total_chunks)
+
+        total_figures = 0
+        if parse_result.captions or parse_result.page_assets:
+            try:
+                total_figures = self._persist_figures(parse_result, paper_id, chunk_records)
+            except Exception:
+                # Figure matching failures must not abort chunk persistence.
+                pass
+
         warnings_json = _warnings_json(parse_result)
         self.paper_repository.mark_parse_status(
             paper_id, ParseStatus.PARSED.value, warnings_json, now_utc
         )
         self.file_repository.mark_parse_status(file_id, ParseStatus.PARSED.value, None, now_utc)
-        return total_chunks, 0
+        return total_chunks, total_figures
+
+    def _persist_figures(
+        self,
+        parse_result: ParseResult,
+        paper_id: int,
+        chunk_records: list[ChunkRecord],
+    ) -> int:
+        """Run figure matching and persist figures and chunk-figure links."""
+        plan = self.figure_matcher.match(
+            FigureMatchRequest(
+                paper_id=paper_id,
+                chunks=chunk_records,
+                captions=parse_result.captions,
+                page_assets=parse_result.page_assets,
+                output_dir=str(self.settings.storage.extracted_dir),
+            )
+        )
+        if not plan.figures:
+            return 0
+
+        figure_records = self.figure_repository.replace_figures_for_paper(
+            paper_id, plan.figures
+        )
+
+        # Build label → figure_id map for resolving links.
+        label_to_id: dict[str, int] = {}
+        for fig in figure_records:
+            if fig.figure_label and fig.figure_label not in label_to_id:
+                label_to_id[fig.figure_label] = fig.id
+
+        resolved_links = [
+            ChunkFigureCreate(
+                chunk_id=link.chunk_id,
+                figure_id=label_to_id[link.figure_label],
+                figure_label=link.figure_label,
+                relation_type=link.relation_type,
+                confidence_score=link.confidence_score,
+                insertion_order=link.insertion_order,
+            )
+            for link in plan.links
+            if link.figure_label and link.figure_label in label_to_id
+        ]
+        if resolved_links:
+            self.figure_repository.replace_chunk_figure_links(resolved_links)
+
+        return len(figure_records)
 
     def _canonical_pdf_path(self, file_record: FileRecord) -> Path:
         hash_prefix = file_record.file_hash[:16]

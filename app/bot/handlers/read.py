@@ -3,10 +3,12 @@ from __future__ import annotations
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from app.bot.figure_sender import send_figures_for_chunk
 from app.bot.formatting import format_chunk_message, format_reply
 from app.bot.handlers._common import ensure_user, get_database
 from app.bot.keyboards import reading_keyboard
 from app.reading import ReadingService
+from app.storage.repositories import SettingsRepository
 from app.utils.time import utc_now_iso
 
 
@@ -36,3 +38,6 @@ async def read_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             chunk_view.progress_version,
         ),
     )
+    if chunk_view.related_figures:
+        settings = SettingsRepository(db).get_or_create(user.id)
+        await send_figures_for_chunk(update.effective_message, chunk_view, settings.image_delivery)

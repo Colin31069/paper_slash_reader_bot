@@ -12,7 +12,8 @@ except ImportError:  # pragma: no cover
     fitz = None  # type: ignore[assignment]
 
 from app.contracts import ParserWarningCode
-from app.contracts.parser import ParsedCaption, ParsedParagraph, ParserWarning
+from app.contracts.enums import AssetType, ExtractionMethod
+from app.contracts.parser import ParsedCaption, ParsedPageAsset, ParsedParagraph, ParserWarning
 
 
 _CAPTION_RE = re.compile(
@@ -356,3 +357,53 @@ def _median(values: list[float]) -> float:
 def _stem_from_path(pdf_path: str) -> str:
     stem = Path(pdf_path).stem.strip()
     return stem or "Untitled paper"
+
+
+def render_caption_pages(
+    pdf_path: str,
+    captions: list[ParsedCaption],
+    output_dir: str,
+    file_hash: str,
+    render_dpi: int,
+) -> list[ParsedPageAsset]:
+    """Render each page that contains a caption as a PNG in output_dir."""
+    if fitz is None or not captions:
+        return []
+
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    pages_to_render = sorted({c.page_number for c in captions})
+    assets: list[ParsedPageAsset] = []
+
+    doc = fitz.open(pdf_path)
+    try:
+        for asset_idx, page_num in enumerate(pages_to_render, start=1):
+            page_idx = page_num - 1
+            if page_idx < 0 or page_idx >= doc.page_count:
+                continue
+
+            image_filename = f"{file_hash[:16]}_p{page_num:04d}.png"
+            image_path = output_path / image_filename
+
+            if not image_path.exists():
+                page = doc[page_idx]
+                mat = fitz.Matrix(render_dpi / 72.0, render_dpi / 72.0)
+                pix = page.get_pixmap(matrix=mat, colorspace=fitz.csRGB)
+                pix.save(str(image_path))
+
+            assets.append(
+                ParsedPageAsset(
+                    asset_index=asset_idx,
+                    asset_type=AssetType.PAGE.value,
+                    page_number=page_num,
+                    image_path=str(image_path),
+                    bbox_json=None,
+                    extraction_method=ExtractionMethod.PAGE_RENDER.value,
+                    confidence_score=0.9,
+                )
+            )
+    finally:
+        doc.close()
+
+    return assets

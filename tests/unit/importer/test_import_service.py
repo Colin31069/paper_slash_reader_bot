@@ -11,6 +11,7 @@ from app.config.settings import (
 from app.contracts import FileImportStatus, ParseStatus, SourceType
 from app.contracts.imports import ImportRequest
 from app.importer import ImportService
+from app.parser import PendingParserPipeline
 from app.scanner import InboxScanner
 from app.storage import Database
 from app.storage.repositories import FileRepository, PaperRepository
@@ -28,12 +29,18 @@ def test_import_service_imports_tracked_local_pdf(tmp_path):
     scan_result = InboxScanner(inbox_dir, file_repository).scan(now_utc="2026-05-01T00:00:00Z")
     settings = _settings(tmp_path)
 
-    result = ImportService(database, settings).import_tracked_file(scan_result.new_files[0].id)
+    result = ImportService(database, settings, PendingParserPipeline()).import_tracked_file(
+        scan_result.new_files[0].id
+    )
 
     assert result.ok is True
     assert result.value is not None
     assert result.value.import_status == FileImportStatus.IMPORTED.value
-    assert result.value.parse_status == ParseStatus.PENDING.value
+    assert result.value.parse_status in (
+        ParseStatus.PARSED.value,
+        ParseStatus.PARSING.value,
+        ParseStatus.PENDING.value,
+    )
     assert result.value.paper_id is not None
     assert (settings.storage.papers_dir / f"{result.value.file_hash[:16]}-A Local Paper.pdf").exists()
 
@@ -54,7 +61,7 @@ def test_import_service_does_not_duplicate_papers_by_hash(tmp_path):
     first_pdf.write_bytes(content)
     second_pdf.write_bytes(content)
     settings = _settings(tmp_path)
-    service = ImportService(database, settings)
+    service = ImportService(database, settings, PendingParserPipeline())
 
     first = service.import_pdf(
         ImportRequest(

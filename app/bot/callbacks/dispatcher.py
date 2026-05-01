@@ -4,6 +4,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from app.bot.callbacks.parser import CallbackParseError, ParsedCallback, parse_callback_data
+from app.bot.figure_sender import send_figures_for_chunk
 from app.bot.formatting import (
     format_advance_completed,
     format_chunk_message,
@@ -16,6 +17,7 @@ from app.bot.handlers._common import ensure_user, get_database, get_settings
 from app.bot.handlers.imports import format_import_result
 from app.bot.handlers.papers import _format_papers_list
 from app.bot.keyboards import paper_actions_keyboard, papers_list_keyboard, reading_keyboard, settings_keyboard
+from app.contracts.reading import ChunkView
 from app.importer import ImportService
 from app.reading import ReadingService
 from app.storage.repositories import BookmarkRepository, PaperRepository, SettingsRepository
@@ -172,15 +174,7 @@ async def _handle_paper_callback(query, callback: ParsedCallback, user_id, db, s
         if query.message is None:
             return
         if result.ok and result.value is not None:
-            chunk_view = result.value
-            await query.message.reply_text(
-                format_chunk_message(chunk_view),
-                reply_markup=reading_keyboard(
-                    chunk_view.paper_id,
-                    chunk_view.chunk_id,
-                    chunk_view.progress_version,
-                ),
-            )
+            await _send_chunk_and_figures(query.message, result.value, user_id, db)
         else:
             await query.message.reply_text(
                 format_reply(
@@ -202,15 +196,7 @@ async def _handle_paper_callback(query, callback: ParsedCallback, user_id, db, s
         if query.message is None:
             return
         if result.ok and result.value is not None:
-            chunk_view = result.value
-            await query.message.reply_text(
-                format_chunk_message(chunk_view),
-                reply_markup=reading_keyboard(
-                    chunk_view.paper_id,
-                    chunk_view.chunk_id,
-                    chunk_view.progress_version,
-                ),
-            )
+            await _send_chunk_and_figures(query.message, result.value, user_id, db)
         else:
             await query.message.reply_text(
                 format_reply(
@@ -305,14 +291,7 @@ async def _handle_reading_callback(query, callback: ParsedCallback, user_id, db,
         if view.duplicate_or_stale_callback:
             await query.message.reply_text(format_stale_callback())
         if view.current_chunk is not None:
-            await query.message.reply_text(
-                format_chunk_message(view.current_chunk),
-                reply_markup=reading_keyboard(
-                    view.current_chunk.paper_id,
-                    view.current_chunk.chunk_id,
-                    view.current_chunk.progress_version,
-                ),
-            )
+            await _send_chunk_and_figures(query.message, view.current_chunk, user_id, db)
         return
 
     if action == "p":
@@ -332,15 +311,7 @@ async def _handle_reading_callback(query, callback: ParsedCallback, user_id, db,
                 format_reply("No previous chunk", [result.error.message if result.error else ""])
             )
             return
-        chunk_view = result.value
-        await query.message.reply_text(
-            format_chunk_message(chunk_view),
-            reply_markup=reading_keyboard(
-                chunk_view.paper_id,
-                chunk_view.chunk_id,
-                chunk_view.progress_version,
-            ),
-        )
+        await _send_chunk_and_figures(query.message, result.value, user_id, db)
         return
 
     if action == "g":
@@ -389,15 +360,7 @@ async def _handle_reading_callback(query, callback: ParsedCallback, user_id, db,
                 format_reply("No active session", ["Use /papers to select a paper."])
             )
             return
-        chunk_view = result.value
-        await query.message.reply_text(
-            format_chunk_message(chunk_view),
-            reply_markup=reading_keyboard(
-                chunk_view.paper_id,
-                chunk_view.chunk_id,
-                chunk_view.progress_version,
-            ),
-        )
+        await _send_chunk_and_figures(query.message, result.value, user_id, db)
         return
 
     await query.answer()
@@ -510,6 +473,25 @@ async def _handle_settings_callback(query, callback: ParsedCallback, user_id, db
         return
 
     await query.answer()
+
+
+# ------------------------------------------------------------------
+# Shared chunk-sending helper
+# ------------------------------------------------------------------
+
+async def _send_chunk_and_figures(message, chunk_view: ChunkView, user_id: int, db) -> None:
+    """Send chunk text with keyboard, then send any linked figures."""
+    await message.reply_text(
+        format_chunk_message(chunk_view),
+        reply_markup=reading_keyboard(
+            chunk_view.paper_id,
+            chunk_view.chunk_id,
+            chunk_view.progress_version,
+        ),
+    )
+    if chunk_view.related_figures:
+        settings = SettingsRepository(db).get_or_create(user_id)
+        await send_figures_for_chunk(message, chunk_view, settings.image_delivery)
 
 
 # ------------------------------------------------------------------

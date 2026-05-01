@@ -135,6 +135,8 @@ Owned paths:
 - `app/figures/`
 - `tests/unit/figures/`
 
+Status: Completed in Phase 9. `FigureMatchService` detects figure/table references in chunk text via regex (Fig., Figs., Figure, Table, Tables), falls back to same-page and adjacent-page proximity scoring, and returns a `FigureMatchPlan`. `ParserPipeline` now renders pages with detected captions as PNG files in `data/extracted/` and returns them as `ParsedPageAsset` objects. `ImportService` calls `_persist_figures` after chunking: inserts figure records, resolves figure IDs by label, and writes `chunk_figures` links. `FigureRecord.related_figures` is populated in `ChunkView` and the bot sends them as Telegram documents or photos (per user `image_delivery` setting) after each chunk message. Full caption text is sent as a separate message if it exceeds the inline caption limit.
+
 Deliverables:
 
 - Caption detection.

@@ -10,7 +10,7 @@ class ParserPipeline:
     """Real PDF parser using PyMuPDF (Phase 6+)."""
 
     def parse(self, request: ParseRequest) -> ParseResult:
-        from app.parser.extractor import extract_pdf_content
+        from app.parser.extractor import extract_pdf_content, render_caption_pages
 
         paragraphs, captions, total_pages, title, authors, is_scanned, warnings = (
             extract_pdf_content(
@@ -18,6 +18,21 @@ class ParserPipeline:
                 scanned_min_chars_per_page=50,
             )
         )
+
+        page_assets = []
+        if not is_scanned and captions and request.output_dir:
+            try:
+                page_assets = render_caption_pages(
+                    pdf_path=request.pdf_path,
+                    captions=captions,
+                    output_dir=request.output_dir,
+                    file_hash=request.file_hash,
+                    render_dpi=request.render_dpi,
+                )
+            except Exception:
+                # Rendering failures must not abort text parsing.
+                pass
+
         return ParseResult(
             title=title,
             short_title=_short_title(title),
@@ -25,7 +40,7 @@ class ParserPipeline:
             total_pages=total_pages,
             paragraphs=paragraphs,
             captions=captions,
-            page_assets=[],
+            page_assets=page_assets,
             warnings=warnings,
             is_scanned_like=is_scanned,
         )
