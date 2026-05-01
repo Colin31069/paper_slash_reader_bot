@@ -6,7 +6,9 @@ This project is intentionally not an AI summarizer, translator, or paper explain
 
 ## Current Status
 
-Architecture and agent handoff documents are being prepared. Implementation should follow:
+Phase 1 project foundation is implemented. The repository now contains a minimal Dockerized Telegram bot, SQLite initialization, shared contract skeletons, and a local inbox scanner skeleton.
+
+Implementation should follow:
 
 - `AGENTS.md`
 - `CLAUDE.md`
@@ -28,3 +30,46 @@ The MVP should support:
 - Original-text parsing and chunk delivery.
 - Reading progress with a single `Mark read and next` action.
 - Basic figure/table image delivery with original captions.
+
+## Phase 1 Quick Start
+
+1. Copy `.env.example` to `.env`.
+2. Set `TELEGRAM_BOT_TOKEN` in `.env`.
+3. Optionally set `ALLOWED_TELEGRAM_USER_IDS` to a comma-separated list of Telegram user IDs.
+4. Build and run:
+
+```bash
+docker compose build
+docker compose up
+```
+
+The bot starts with Telegram long polling and registers these skeleton commands:
+
+- `/start`
+- `/help`
+- `/papers`
+- `/scan`
+
+`/scan` recursively checks `/app/data/inbox` for PDFs, computes SHA-256 hashes, normalizes filenames, and records file rows in SQLite. Importing, parsing, chunking, reading progress, and figure delivery are later phases.
+
+## Local Development
+
+Install Python dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Initialize the SQLite database without starting Telegram:
+
+```bash
+python -m scripts.init_db
+```
+
+Run focused tests:
+
+```bash
+pytest
+```
+
+Runtime data stays under `data/` and is ignored by Git except for placeholder files.

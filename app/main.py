@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+import logging
+import sys
+
+from telegram.ext import Application, CommandHandler
+
+from app.bot.handlers import help_command, papers_command, scan_command, start_command
+from app.config import SettingsError, load_settings
+from app.storage import Database
+
+
+def main() -> None:
+    try:
+        settings = load_settings(require_token=True)
+    except SettingsError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
+
+    logging.basicConfig(
+        level=getattr(logging, settings.app.log_level, logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+
+    database = Database(settings.storage.database_path)
+    database.initialize()
+
+    application = Application.builder().token(settings.telegram.bot_token or "").build()
+    application.bot_data["settings"] = settings
+    application.bot_data["database"] = database
+    application.add_handler(CommandHandler("start", start_command))
+    application.add_handler(CommandHandler("help", help_command))
+    application.add_handler(CommandHandler("papers", papers_command))
+    application.add_handler(CommandHandler("scan", scan_command))
+
+    logging.getLogger(__name__).info("Starting Telegram long polling.")
+    application.run_polling(close_loop=False)
+
+
+if __name__ == "__main__":
+    main()

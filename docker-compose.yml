@@ -1,0 +1,20 @@
+services:
+  telegram-paper-reader-bot:
+    build: .
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      ALLOWED_TELEGRAM_USER_IDS: ${ALLOWED_TELEGRAM_USER_IDS:-}
+      APP_ENV: ${APP_ENV:-local}
+      TZ: ${TZ:-Asia/Taipei}
+      DATABASE_PATH: ${DATABASE_PATH:-/app/data/db/app.sqlite3}
+      CONFIG_PATH: ${CONFIG_PATH:-/app/config/config.yaml}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./data/inbox:/app/data/inbox
+      - ./data/papers:/app/data/papers
+      - ./data/extracted:/app/data/extracted
+      - ./data/db:/app/data/db
+      - ./data/logs:/app/data/logs
+      - ./data/manifests:/app/data/manifests
+      - ./config:/app/config:ro
+    restart: unless-stopped
