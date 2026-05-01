@@ -29,6 +29,12 @@ class ParsedCallback:
             raise CallbackParseError("Callback argument must be an integer.")
         return int(value)
 
+    def str_arg(self, index: int) -> str:
+        try:
+            return self.args[index]
+        except IndexError as exc:
+            raise CallbackParseError("Missing callback argument.") from exc
+
 
 def parse_callback_data(callback_data: str | None) -> ParsedCallback:
     if callback_data is None or callback_data == "":

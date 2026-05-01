@@ -109,6 +109,8 @@ Done when:
 
 Goal: Generate original-text chunks.
 
+Status: Completed.
+
 Tasks:
 
 - Extract text blocks with PyMuPDF.
@@ -125,6 +127,8 @@ Done when:
 ## Phase 7: Multi-Paper Management
 
 Goal: Implement `/papers`.
+
+Status: Completed.
 
 Tasks:
 

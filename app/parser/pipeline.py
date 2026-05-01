@@ -1,3 +1,4 @@
+"""PDF parsing pipeline."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -5,8 +6,33 @@ from pathlib import Path
 from app.contracts.parser import ParseRequest, ParseResult
 
 
+class ParserPipeline:
+    """Real PDF parser using PyMuPDF (Phase 6+)."""
+
+    def parse(self, request: ParseRequest) -> ParseResult:
+        from app.parser.extractor import extract_pdf_content
+
+        paragraphs, captions, total_pages, title, authors, is_scanned, warnings = (
+            extract_pdf_content(
+                pdf_path=request.pdf_path,
+                scanned_min_chars_per_page=50,
+            )
+        )
+        return ParseResult(
+            title=title,
+            short_title=_short_title(title),
+            authors_text=authors,
+            total_pages=total_pages,
+            paragraphs=paragraphs,
+            captions=captions,
+            page_assets=[],
+            warnings=warnings,
+            is_scanned_like=is_scanned,
+        )
+
+
 class PendingParserPipeline:
-    """Phase 5 parser stub that creates metadata without extracting paper text."""
+    """Phase 5 parser stub: derives metadata from filename only."""
 
     def parse(self, request: ParseRequest) -> ParseResult:
         title = _title_from_filename(request.original_filename)

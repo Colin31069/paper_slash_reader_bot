@@ -115,6 +115,8 @@ Owned paths:
 - `tests/unit/chunker/`
 - `tests/fixtures/`
 
+Status: Completed in Phase 6. `ParserPipeline` uses PyMuPDF to extract text blocks, detect single/double-column reading order, classify section headings and captions, and produce ordered `ParsedParagraph` and `ParsedCaption` objects. `ChunkerService` groups paragraphs by `paragraph_count` or `target_words` mode, respects section boundaries, splits long paragraphs by sentence boundaries, and assigns `chunk_type` from section keywords. Chunks are persisted via `ChunkRepository` inside `ImportService`, which also updates `papers.total_chunks` and `papers.parse_status = parsed`.
+
 Deliverables:
 
 - PyMuPDF text extraction.
@@ -152,6 +154,8 @@ Owned paths:
 - selected bot handlers that call reading service
 - `tests/unit/reading/`
 - `tests/integration/reading/`
+
+Status: Completed in Phase 7. `ReadingService` implements `start_or_resume`, `mark_read_and_next`, `previous_chunk`, `get_progress_view`, `restart_paper`, and `delete_reading_record`, all delegating to existing `ProgressRepository` methods which are already transaction-safe. `/papers` command groups papers by reading status (reading / unread / completed / failed) and shows per-paper buttons. The callback dispatcher fully handles `p:o`, `p:s`, `p:rs`, `p:rp`, `p:dr`, `r:n`, `r:p`, `r:g`, `r:x`, `b:t`, `b:l`, `s:cm`, `s:id`. `ProgressView` added to shared contracts. `papers_list_keyboard` added. `PaperRecord` detail view implemented via `p:o:{paper_id}` callback.
 
 Deliverables:
 

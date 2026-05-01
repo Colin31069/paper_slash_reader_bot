@@ -36,3 +36,15 @@ class AdvanceView:
     current_chunk: ChunkView | None
     completed: bool
     duplicate_or_stale_callback: bool
+
+
+@dataclass(frozen=True)
+class ProgressView:
+    paper_id: int
+    paper_short_title: str
+    reading_status: str
+    current_chunk_index: int | None
+    total_chunks: int
+    percent_complete: int
+    current_section: str | None
+    last_updated_at: str | None

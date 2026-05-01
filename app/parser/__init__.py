@@ -1,5 +1,5 @@
 """PDF parser entry points."""
 
-from app.parser.pipeline import PendingParserPipeline
+from app.parser.pipeline import ParserPipeline, PendingParserPipeline
 
-__all__ = ["PendingParserPipeline"]
+__all__ = ["ParserPipeline", "PendingParserPipeline"]

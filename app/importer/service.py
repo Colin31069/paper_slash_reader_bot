@@ -4,15 +4,17 @@ import json
 import shutil
 from pathlib import Path
 
+from app.chunker import ChunkerService
 from app.config import Settings
 from app.contracts import FileImportStatus, ParseStatus, ServiceResult
+from app.contracts.chunker import ChunkRequest
 from app.contracts.imports import ImportRequest, ImportResult
-from app.contracts.parser import ParseRequest
+from app.contracts.parser import ParseRequest, ParseResult
 from app.contracts.results import AppError
-from app.parser import PendingParserPipeline
+from app.parser import ParserPipeline, PendingParserPipeline
 from app.storage import Database
 from app.storage.records import FileRecord, PaperRecord
-from app.storage.repositories import FileRepository, PaperRepository
+from app.storage.repositories import ChunkRepository, FileRepository, PaperRepository
 from app.utils.filenames import normalize_filename
 from app.utils.hashing import sha256_file
 from app.utils.time import utc_now_iso
@@ -23,13 +25,15 @@ class ImportService:
         self,
         database: Database,
         settings: Settings,
-        parser_pipeline: PendingParserPipeline | None = None,
+        parser_pipeline: ParserPipeline | PendingParserPipeline | None = None,
     ) -> None:
         self.database = database
         self.settings = settings
         self.file_repository = FileRepository(database)
         self.paper_repository = PaperRepository(database)
-        self.parser_pipeline = parser_pipeline or PendingParserPipeline()
+        self.chunk_repository = ChunkRepository(database)
+        self.chunker = ChunkerService()
+        self.parser_pipeline = parser_pipeline or ParserPipeline()
 
     def import_pdf(self, import_request: ImportRequest) -> ServiceResult[ImportResult]:
         source_path = Path(import_request.source_path)
@@ -64,7 +68,7 @@ class ImportService:
                 telegram_file_unique_id=import_request.telegram_file_unique_id,
             )
             return ServiceResult.success(self._import_new_file(file_record, source_path, now))
-        except Exception as exc:  # pragma: no cover - defensive boundary for filesystem/SQLite failures
+        except Exception as exc:  # pragma: no cover - filesystem/SQLite boundary
             return ServiceResult.failure(AppError("import_failed", str(exc)))
 
     def import_tracked_file(self, file_id: int) -> ServiceResult[ImportResult]:
@@ -82,20 +86,68 @@ class ImportService:
             )
         )
 
+    def reparse_paper(self, paper_id: int) -> ServiceResult[ImportResult]:
+        """Re-run parser and chunker for an already-imported paper."""
+        paper = self.paper_repository.get_by_id(paper_id)
+        if paper is None:
+            return ServiceResult.failure(AppError("paper_not_found", f"Paper {paper_id} not found."))
+        file_record = self.file_repository.get_by_id(paper.file_id)
+        if file_record is None:
+            return ServiceResult.failure(
+                AppError("file_not_found", f"File record for paper {paper_id} not found.")
+            )
+        canonical_path = Path(file_record.file_path)
+        if not canonical_path.exists():
+            return ServiceResult.failure(
+                AppError("file_missing", f"Canonical PDF not found: {canonical_path}")
+            )
+
+        now = utc_now_iso()
+        try:
+            self.paper_repository.mark_parse_status(paper_id, ParseStatus.PARSING.value, None, now)
+            parse_result = self._run_parser(file_record, paper_id, canonical_path)
+            total_chunks, _ = self._persist_chunks(parse_result, file_record.id, paper_id, now)
+            refreshed = self.paper_repository.get_by_id(paper_id)
+            return ServiceResult.success(
+                ImportResult(
+                    file_id=file_record.id,
+                    paper_id=paper_id,
+                    file_hash=file_record.file_hash,
+                    import_status=FileImportStatus.IMPORTED.value,
+                    parse_status=refreshed.parse_status if refreshed else ParseStatus.PARSED.value,
+                    title=refreshed.title if refreshed else None,
+                    total_chunks=total_chunks,
+                    total_figures=0,
+                    duplicate_of_paper_id=None,
+                )
+            )
+        except Exception as exc:
+            self.paper_repository.mark_parse_status(
+                paper_id, ParseStatus.FAILED.value, str(exc), now
+            )
+            return ServiceResult.failure(AppError("reparse_failed", str(exc)))
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
     def _import_existing_file(self, file_record: FileRecord, now_utc: str) -> ImportResult:
         paper = self.paper_repository.get_by_file_id(file_record.id)
         if paper is not None:
-            self.file_repository.mark_imported(file_record.id, file_record.file_path, paper.id, now_utc)
+            self.file_repository.mark_imported(
+                file_record.id, file_record.file_path, paper.id, now_utc
+            )
             return _result_from_records(
                 file_record=file_record,
                 paper=paper,
                 import_status=FileImportStatus.IMPORTED.value,
                 duplicate_of_paper_id=paper.id,
             )
-
         return self._import_new_file(file_record, Path(file_record.file_path), now_utc)
 
-    def _import_new_file(self, file_record: FileRecord, source_path: Path, now_utc: str) -> ImportResult:
+    def _import_new_file(
+        self, file_record: FileRecord, source_path: Path, now_utc: str
+    ) -> ImportResult:
         self.file_repository.mark_importing(file_record.id, now_utc)
         canonical_path = self._canonical_pdf_path(file_record)
         try:
@@ -103,41 +155,43 @@ class ImportService:
             if source_path.resolve() != canonical_path.resolve():
                 shutil.copy2(source_path, canonical_path)
 
-            parse_result = self.parser_pipeline.parse(
-                ParseRequest(
-                    file_id=file_record.id,
-                    paper_id=None,
-                    pdf_path=str(canonical_path),
-                    original_filename=file_record.original_filename,
-                    file_hash=file_record.file_hash,
-                    output_dir=str(self.settings.storage.extracted_dir),
-                    render_dpi=self.settings.pdf.render_dpi,
-                )
-            )
-            parse_status = (
+            parse_result = self._run_parser(file_record, None, canonical_path)
+
+            initial_status = (
                 ParseStatus.UNSUPPORTED_SCANNED.value
                 if parse_result.is_scanned_like
-                else ParseStatus.PENDING.value
+                else ParseStatus.PARSING.value
             )
+            warnings_json = _warnings_json(parse_result)
             paper = self.paper_repository.create_paper_from_parse(
                 file_id=file_record.id,
                 title=parse_result.title,
                 short_title=parse_result.short_title,
                 authors_text=parse_result.authors_text,
                 total_pages=parse_result.total_pages,
-                parse_status=parse_status,
-                parse_warnings_json=json.dumps(
-                    [warning.__dict__ for warning in parse_result.warnings],
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                ),
+                parse_status=initial_status,
+                parse_warnings_json=warnings_json,
                 now_utc=now_utc,
             )
-            self.file_repository.mark_imported(file_record.id, str(canonical_path), paper.id, now_utc)
-            self.file_repository.mark_parse_status(file_record.id, parse_status, None, now_utc)
+            self.file_repository.mark_imported(
+                file_record.id, str(canonical_path), paper.id, now_utc
+            )
+
+            total_chunks = 0
+            if not parse_result.is_scanned_like and parse_result.paragraphs:
+                total_chunks, _ = self._persist_chunks(
+                    parse_result, file_record.id, paper.id, now_utc
+                )
+            else:
+                self.file_repository.mark_parse_status(
+                    file_record.id, initial_status, None, now_utc
+                )
+
+            refreshed_paper = self.paper_repository.get_by_id(paper.id) or paper
+            refreshed_file = self.file_repository.get_by_id(file_record.id) or file_record
             return _result_from_records(
-                file_record=self.file_repository.get_by_id(file_record.id) or file_record,
-                paper=paper,
+                file_record=refreshed_file,
+                paper=refreshed_paper,
                 import_status=FileImportStatus.IMPORTED.value,
                 duplicate_of_paper_id=None,
             )
@@ -155,9 +209,67 @@ class ImportService:
                 duplicate_of_paper_id=None,
             )
 
+    def _run_parser(
+        self,
+        file_record: FileRecord,
+        paper_id: int | None,
+        canonical_path: Path,
+    ) -> ParseResult:
+        return self.parser_pipeline.parse(
+            ParseRequest(
+                file_id=file_record.id,
+                paper_id=paper_id,
+                pdf_path=str(canonical_path),
+                original_filename=file_record.original_filename,
+                file_hash=file_record.file_hash,
+                output_dir=str(self.settings.storage.extracted_dir),
+                render_dpi=self.settings.pdf.render_dpi,
+            )
+        )
+
+    def _persist_chunks(
+        self,
+        parse_result: ParseResult,
+        file_id: int,
+        paper_id: int,
+        now_utc: str,
+    ) -> tuple[int, int]:
+        """Chunk paragraphs and persist to DB. Updates paper and file parse status."""
+        chunk_plan = self.chunker.build_chunks(
+            ChunkRequest(
+                paper_id=paper_id,
+                paragraphs=parse_result.paragraphs,
+                chunking_mode=self.settings.reading.default_chunking_mode,
+                paragraphs_per_chunk=self.settings.reading.default_paragraphs_per_chunk,
+                target_words=self.settings.reading.default_target_words,
+            )
+        )
+        chunk_records = self.chunk_repository.replace_chunks_for_paper(
+            paper_id, chunk_plan.chunks
+        )
+        total_chunks = len(chunk_records)
+        self.paper_repository.update_total_chunks(paper_id, total_chunks)
+        warnings_json = _warnings_json(parse_result)
+        self.paper_repository.mark_parse_status(
+            paper_id, ParseStatus.PARSED.value, warnings_json, now_utc
+        )
+        self.file_repository.mark_parse_status(file_id, ParseStatus.PARSED.value, None, now_utc)
+        return total_chunks, 0
+
     def _canonical_pdf_path(self, file_record: FileRecord) -> Path:
         hash_prefix = file_record.file_hash[:16]
-        return self.settings.storage.papers_dir / f"{hash_prefix}-{file_record.normalized_filename}"
+        return (
+            self.settings.storage.papers_dir
+            / f"{hash_prefix}-{file_record.normalized_filename}"
+        )
+
+
+def _warnings_json(parse_result: ParseResult) -> str:
+    return json.dumps(
+        [w.__dict__ for w in parse_result.warnings],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
 
 
 def _result_from_records(
