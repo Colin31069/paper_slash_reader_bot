@@ -127,3 +127,15 @@ SQLite is the formal source of truth.
 
 MVP may use SQL migration files in `app/storage/migrations/`. Do not mutate schema ad hoc from handlers.
 
+## Phase 3 Implementation Notes
+
+The initial storage implementation uses `app/storage/migrations/0001_initial_schema.sql` and the `Database`
+helper in `app/storage/db.py`.
+
+- `Database.initialize()` creates `schema_migrations`, applies unapplied SQL migrations, enables SQLite foreign keys on each connection, and attempts WAL mode during initialization.
+- Repository classes live in `app/storage/repositories/` and own SQL for users, files, papers, chunks, figures, progress, bookmarks, and settings.
+- `ProgressRepository.mark_read_and_advance()` is the transaction boundary for marking a chunk read and moving to the next chunk. It checks both `current_chunk_id` and `progress_version` so repeated or stale Telegram callbacks do not skip chunks.
+- `ChunkRepository.replace_chunks_for_paper()` persists chunks first, then resolves `previous_chunk_id` and `next_chunk_id` from contract-level chunk indexes.
+- `FigureRepository.replace_figures_for_paper()` clears prior figure rows and chunk-figure links for the paper before inserting replacement figure metadata.
+- Integration tests under `tests/integration/storage/` verify clean DB initialization, core record creation, chunk and figure relations, idempotent progress advancement, bookmarks, and settings.
+

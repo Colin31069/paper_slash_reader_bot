@@ -47,6 +47,8 @@ Done when:
 
 Goal: Implement durable state.
 
+Status: Completed in the Phase 3 storage implementation.
+
 Tasks:
 
 - Create migration runner.
@@ -60,6 +62,7 @@ Done when:
 
 - Tests can initialize a clean DB.
 - Repositories can create users, files, papers, chunks, and progress records.
+- Storage integration tests cover chunk, figure, progress, bookmark, and settings repositories.
 
 ## Phase 4: Inbox Scanner And File Tracking
 
